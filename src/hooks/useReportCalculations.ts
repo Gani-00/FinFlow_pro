@@ -235,29 +235,30 @@ export function useReportCalculations({
   const { monthlyData, bestSavingsMonth } = useMemo(() => {
     const monthsMap: Record<
       string,
-      { income: number; expense: number; full: string; date: Date }
+      { month: string; income: number; expense: number; full: string; date: Date }
     > = {};
     const now = new Date();
 
     for (let i = 5; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const key = d.toLocaleDateString("en-IN", { month: "short" });
+      const mapKey = `${d.getFullYear()}-${d.getMonth()}`;
+      const shortMonth = d.toLocaleDateString("en-IN", { month: "short" });
       const full = d.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
-      monthsMap[key] = { income: 0, expense: 0, full, date: d };
+      monthsMap[mapKey] = { month: shortMonth, income: 0, expense: 0, full, date: d };
     }
 
     allTransactions.forEach((t) => {
-      const key = t.date.toLocaleDateString("en-IN", { month: "short" });
-      if (monthsMap[key]) {
-        if (t.type === "income") monthsMap[key].income += t.amount;
-        if (t.type === "expense") monthsMap[key].expense += t.amount;
+      const mapKey = `${t.date.getFullYear()}-${t.date.getMonth()}`;
+      if (monthsMap[mapKey]) {
+        if (t.type === "income") monthsMap[mapKey].income += t.amount;
+        if (t.type === "expense") monthsMap[mapKey].expense += t.amount;
       }
     });
 
-    const list = Object.entries(monthsMap)
-      .sort((a, b) => a[1].date.getTime() - b[1].date.getTime())
-      .map(([month, d]) => ({
-        month,
+    const list = Object.values(monthsMap)
+      .sort((a, b) => a.date.getTime() - b.date.getTime())
+      .map((d) => ({
+        month: d.month,
         monthFull: d.full,
         income: d.income,
         expense: d.expense,

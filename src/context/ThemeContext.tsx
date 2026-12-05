@@ -1,4 +1,3 @@
-
 import React, {
   createContext,
   useContext,
@@ -26,33 +25,27 @@ function getSystemTheme(): ResolvedTheme {
   if (typeof window === "undefined" || !window.matchMedia) {
     return "light";
   }
-
-  return window.matchMedia("(prefers-color-scheme: dark)").matches
-    ? "dark"
-    : "light";
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
 function getStoredTheme(): Theme {
   if (typeof window === "undefined") return "system";
-
   try {
     const stored = localStorage.getItem(THEME_STORAGE_KEY);
-
     if (stored === "light" || stored === "dark" || stored === "system") {
       return stored;
     }
   } catch (err) {
     console.warn("Could not read theme from localStorage:", err);
   }
-
   return "system";
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(() => getStoredTheme());
-  const [systemTheme, setSystemTheme] =
-    useState<ResolvedTheme>(() => getSystemTheme());
+  const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(() => getSystemTheme());
 
+  // Listen to OS-level system color-scheme changes
   useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return;
 
@@ -62,27 +55,27 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       setSystemTheme(e.matches ? "dark" : "light");
     };
 
+    // Modern API with backward compatibility check
     if (mediaQuery.addEventListener) {
       mediaQuery.addEventListener("change", handleChange);
-    } else {
-      mediaQuery.addListener(handleChange);
+    } else if ((mediaQuery as any).addListener) {
+      (mediaQuery as any).addListener(handleChange);
     }
 
     return () => {
       if (mediaQuery.removeEventListener) {
         mediaQuery.removeEventListener("change", handleChange);
-      } else {
-        mediaQuery.removeListener(handleChange);
+      } else if ((mediaQuery as any).removeListener) {
+        (mediaQuery as any).removeListener(handleChange);
       }
     };
   }, []);
 
-  const resolvedTheme: ResolvedTheme =
-    theme === "system" ? systemTheme : theme;
+  const resolvedTheme: ResolvedTheme = theme === "system" ? systemTheme : theme;
 
+  // Persist user selection and apply to <html> and native status bar
   const setTheme = useCallback((newTheme: Theme) => {
     setThemeState(newTheme);
-
     try {
       localStorage.setItem(THEME_STORAGE_KEY, newTheme);
     } catch (err) {
@@ -90,11 +83,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // Quick toggle between light and dark (switches to the opposite resolved theme)
   const toggleTheme = useCallback(() => {
     const next: Theme = resolvedTheme === "dark" ? "light" : "dark";
     setTheme(next);
   }, [resolvedTheme, setTheme]);
 
+  // Synchronize DOM elements (class, data-theme, color-scheme, meta theme-color)
   useEffect(() => {
     if (typeof document === "undefined") return;
 
@@ -110,26 +105,19 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       root.style.colorScheme = "light";
     }
 
-    let metaThemeColor = document.querySelector(
-      'meta[name="theme-color"]'
-    );
-
+    // Update <meta name="theme-color"> tag
+    let metaThemeColor = document.querySelector('meta[name="theme-color"]');
     if (!metaThemeColor) {
       metaThemeColor = document.createElement("meta");
       metaThemeColor.setAttribute("name", "theme-color");
       document.head.appendChild(metaThemeColor);
     }
-
-    metaThemeColor.setAttribute(
-      "content",
-      resolvedTheme === "dark" ? "#111827" : "#ffffff"
-    );
+    const themeColorHex = resolvedTheme === "dark" ? "#111827" : "#ffffff";
+    metaThemeColor.setAttribute("content", themeColorHex);
   }, [resolvedTheme]);
 
   return (
-    <ThemeContext.Provider
-      value={{ theme, resolvedTheme, setTheme, toggleTheme }}
-    >
+    <ThemeContext.Provider value={{ theme, resolvedTheme, setTheme, toggleTheme }}>
       {children}
     </ThemeContext.Provider>
   );
@@ -137,10 +125,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
 export function useTheme(): ThemeContextValue {
   const context = useContext(ThemeContext);
-
   if (!context) {
     throw new Error("useTheme must be used within a ThemeProvider");
   }
-
   return context;
 }

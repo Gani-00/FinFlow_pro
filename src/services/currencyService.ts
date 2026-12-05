@@ -8,18 +8,46 @@ export const currencies = [
   { code: "JPY", symbol: "¥" },
 ];
 
+const CURRENCY_EVENT = "finflow-currency-change";
+
+function readStoredCurrency() {
+  try {
+    const saved = localStorage.getItem("finflow_currency");
+    if (!saved) return currencies[0];
+    const parsed = JSON.parse(saved);
+    if (parsed && typeof parsed.code === "string") {
+      return currencies.find((c) => c.code === parsed.code) || currencies[0];
+    }
+  } catch {
+    // Ignore malformed localStorage value
+  }
+  return currencies[0];
+}
+
 export function useCurrency() {
-  const [currency, setCurrency] = useState(() => {
-    const saved = localStorage.getItem('finflow_currency');
-    return saved ? JSON.parse(saved) : currencies[0];
-  });
+  const [currency, setCurrency] = useState(readStoredCurrency);
+
+  useEffect(() => {
+    const handleSync = () => {
+      setCurrency(readStoredCurrency());
+    };
+    window.addEventListener("storage", handleSync);
+    window.addEventListener(CURRENCY_EVENT, handleSync);
+    return () => {
+      window.removeEventListener("storage", handleSync);
+      window.removeEventListener(CURRENCY_EVENT, handleSync);
+    };
+  }, []);
 
   const updateCurrency = (code: string) => {
-    const selected = currencies.find(c => c.code === code) || currencies[0];
+    const selected = currencies.find((c) => c.code === code) || currencies[0];
     setCurrency(selected);
-    localStorage.setItem('finflow_currency', JSON.stringify(selected));
-    // Trigger a storage event for other components if needed
-    window.dispatchEvent(new Event('storage'));
+    try {
+      localStorage.setItem("finflow_currency", JSON.stringify(selected));
+    } catch {
+      // Ignore storage quota errors
+    }
+    window.dispatchEvent(new Event(CURRENCY_EVENT));
   };
 
   return { currency, updateCurrency };
