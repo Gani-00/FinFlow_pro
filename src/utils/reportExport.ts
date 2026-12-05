@@ -27,7 +27,7 @@ interface ExportReportData {
 }
 
 /**
- * Universal file saver with standard web fallback and Capacitor compatibility.
+ * Universal web file saver for exporting reports.
  */
 function downloadFile(blob: Blob, filename: string) {
   try {
@@ -91,6 +91,10 @@ export function exportToCSV(data: ExportReportData) {
   downloadFile(blob, `FinFlow_Pro_Report_${Date.now()}.csv`);
 }
 
+function formatPdfCurrency(amount: number, compact = false): string {
+  return formatIndianCurrency(amount, compact).replace(/₹/g, "INR ");
+}
+
 /**
  * Export PDF containing Executive Summary, Category Breakdown, Monthly Overview, Insights & Ledger.
  */
@@ -123,11 +127,11 @@ export function exportToPDF(data: ExportReportData) {
     head: [["Total Income", "Total Expenses", "Remaining Balance", "Net Savings", "Savings Rate"]],
     body: [
       [
-        formatIndianCurrency(totals.income),
-        formatIndianCurrency(totals.expense),
-        formatIndianCurrency(totals.net),
-        formatIndianCurrency(totals.savings),
-        totals.savingsRate ? `${totals.savingsRate}%` : "—",
+        formatPdfCurrency(totals.income),
+        formatPdfCurrency(totals.expense),
+        formatPdfCurrency(totals.net),
+        formatPdfCurrency(totals.savings),
+        totals.savingsRate ? `${totals.savingsRate}%` : "-",
       ],
     ],
     theme: "grid",
@@ -144,14 +148,14 @@ export function exportToPDF(data: ExportReportData) {
 
   const catRows = categories.map((c) => [
     c.name,
-    formatIndianCurrency(c.amount),
+    formatPdfCurrency(c.amount),
     `${c.percentage.toFixed(1)}%`,
   ]);
 
   autoTable(doc, {
     startY: currentY + 16,
     head: [["Category", "Spending Amount", "Percentage Share"]],
-    body: catRows.length > 0 ? catRows : [["No expense categories recorded", "₹0.00", "0%"]],
+    body: catRows.length > 0 ? catRows : [["No expense categories recorded", "INR 0", "0%"]],
     theme: "striped",
     headStyles: { fillColor: [59, 130, 246], textColor: [255, 255, 255] },
     margin: { left: 14, right: 14 },
@@ -170,9 +174,9 @@ export function exportToPDF(data: ExportReportData) {
 
   const monthRows = monthlyData.map((m) => [
     m.monthFull,
-    formatIndianCurrency(m.income),
-    formatIndianCurrency(m.expense),
-    formatIndianCurrency(m.net),
+    formatPdfCurrency(m.income),
+    formatPdfCurrency(m.expense),
+    formatPdfCurrency(m.net),
   ]);
 
   autoTable(doc, {
@@ -195,12 +199,16 @@ export function exportToPDF(data: ExportReportData) {
   doc.setFont("helvetica", "bold");
   doc.text("Financial Insights", 14, currentY + 12);
 
-  const insightRows = insights.map((ins) => [ins.title, ins.value, ins.description]);
+  const insightRows = insights.map((ins) => [
+    ins.title,
+    ins.value.replace(/₹/g, "INR "),
+    ins.description.replace(/₹/g, "INR "),
+  ]);
 
   autoTable(doc, {
     startY: currentY + 16,
     head: [["Insight", "Metric", "Observation"]],
-    body: insightRows.length > 0 ? insightRows : [["No insights available", "—", "Add more transactions"]],
+    body: insightRows.length > 0 ? insightRows : [["No insights available", "-", "Add more transactions"]],
     theme: "striped",
     headStyles: { fillColor: [139, 92, 246], textColor: [255, 255, 255] },
     columnStyles: {
@@ -222,7 +230,7 @@ export function exportToPDF(data: ExportReportData) {
     t.type.toUpperCase(),
     t.category || "General",
     t.name || "Untitled",
-    `${t.type === "expense" ? "-" : "+"}${formatIndianCurrency(t.amount)}`,
+    `${t.type === "expense" ? "-" : "+"}${formatPdfCurrency(t.amount)}`,
   ]);
 
   autoTable(doc, {

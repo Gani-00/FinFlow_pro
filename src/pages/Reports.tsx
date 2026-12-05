@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { collection, query, getDocs, where } from "firebase/firestore";
+import { onAuthStateChanged, User } from "firebase/auth";
 import {
   db,
   auth,
@@ -40,9 +41,31 @@ import {
 type DateFilterType = "weekly" | "monthly" | "yearly" | "custom";
 type ChartTabType = "categories" | "distribution" | "monthly";
 
+function toLocalDateInputValue(d: Date): string {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function parseLocalDateInput(value: string, fallback: Date, endOfDay = false): Date {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec((value || "").trim());
+  if (!match) {
+    const d = new Date(fallback);
+    if (endOfDay) d.setHours(23, 59, 59, 999);
+    else d.setHours(0, 0, 0, 0);
+    return d;
+  }
+  const y = Number(match[1]);
+  const m = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  return endOfDay ? new Date(y, m, day, 23, 59, 59, 999) : new Date(y, m, day, 0, 0, 0, 0);
+}
+
 export default function Reports() {
   const navigate = useNavigate();
   const { error: toastError, success: toastSuccess } = useToast();
+  const [currentUser, setCurrentUser] = useState<User | null>(auth.currentUser);
   const [allTransactions, setAllTransactions] = useState<TransactionReportItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
@@ -51,18 +74,24 @@ export default function Reports() {
   // Graph Switcher tab state (defaults to 'categories' and persists across date filter changes)
   const [activeChart, setActiveChart] = useState<ChartTabType>("categories");
 
-  // Custom date bounds (defaults to current month)
+  // Custom date bounds (defaults to current month in local time)
   const now = new Date();
-  const defaultStart = new Date(now.getFullYear(), now.getMonth(), 1)
-    .toISOString()
-    .split("T")[0];
-  const defaultEnd = now.toISOString().split("T")[0];
+  const defaultStart = toLocalDateInputValue(new Date(now.getFullYear(), now.getMonth(), 1));
+  const defaultEnd = toLocalDateInputValue(now);
   const [customStart, setCustomStart] = useState<string>(defaultStart);
   const [customEnd, setCustomEnd] = useState<string>(defaultEnd);
 
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (user) => {
+      setCurrentUser(user);
+    });
+    return () => unsub();
+  }, []);
+
   // Fetch real Firebase transactions
-  const fetchTransactions = async () => {
-    if (!auth.currentUser) {
+  const fetchTransactions = async (userObj: User | null = currentUser) => {
+    if (!userObj) {
+      setAllTransactions([]);
       setLoading(false);
       return;
     }
@@ -71,18 +100,18 @@ export default function Reports() {
     try {
       const q = query(
         collection(db, "transactions"),
-        where("userId", "==", auth.currentUser.uid)
+        where("userId", "==", userObj.uid)
       );
       const snapshot = await getDocs(q);
-      const data: TransactionReportItem[] = snapshot.docs.map((doc) => {
-        const raw = doc.data();
+      const data: TransactionReportItem[] = snapshot.docs.map((docSnap) => {
+        const raw = docSnap.data();
         const amount = Math.abs(Number(raw.amount) || 0);
         const type =
           String(raw.type || "expense").trim().toLowerCase() === "income"
             ? "income"
             : "expense";
         return {
-          id: doc.id,
+          id: docSnap.id,
           name: raw.name || raw.description || "Untitled Transaction",
           amount,
           type,
@@ -103,8 +132,8 @@ export default function Reports() {
   };
 
   useEffect(() => {
-    fetchTransactions();
-  }, [toastError]);
+    fetchTransactions(currentUser);
+  }, [currentUser, toastError]);
 
   // Compute active start & end dates based on filter selection
   const { startDate, endDate, periodLabel } = useMemo(() => {
@@ -128,10 +157,14 @@ export default function Reports() {
       end = new Date(current.getFullYear(), 11, 31, 23, 59, 59, 999);
       label = `Year ${current.getFullYear()}`;
     } else {
-      start = new Date(customStart);
-      start.setHours(0, 0, 0, 0);
-      end = new Date(customEnd);
-      end.setHours(23, 59, 59, 999);
+      const monthStartFallback = new Date(current.getFullYear(), current.getMonth(), 1);
+      start = parseLocalDateInput(customStart, monthStartFallback, false);
+      end = parseLocalDateInput(customEnd, current, true);
+      if (end.getTime() < start.getTime()) {
+        const tmp = new Date(start);
+        start = new Date(end.getFullYear(), end.getMonth(), end.getDate(), 0, 0, 0, 0);
+        end = new Date(tmp.getFullYear(), tmp.getMonth(), tmp.getDate(), 23, 59, 59, 999);
+      }
       label = `${start.toLocaleDateString("en-IN", { month: "short", day: "numeric" })} - ${end.toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" })}`;
     }
 
@@ -301,7 +334,7 @@ export default function Reports() {
             <span>Export CSV</span>
           </button>
           <button
-            onClick={fetchTransactions}
+            onClick={() => fetchTransactions()}
             className="min-h-[44px] w-11 flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white bg-white dark:bg-[#1E293B] hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm transition-colors shrink-0 cursor-pointer"
             title="Refresh"
             aria-label="Refresh transactions"
@@ -346,7 +379,7 @@ export default function Reports() {
             <span className="font-medium">{fetchError}</span>
           </div>
           <button
-            onClick={fetchTransactions}
+            onClick={() => fetchTransactions()}
             className="px-3 py-1 bg-white dark:bg-slate-800 border border-rose-300 dark:border-rose-700 rounded-lg font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/40 transition-colors shrink-0 cursor-pointer"
           >
             Retry
@@ -376,7 +409,7 @@ export default function Reports() {
             There are no transactions recorded in your account yet. Log your first income or expense to generate live financial analytics.
           </p>
           <button
-            onClick={() => navigate("/transactions")}
+            onClick={() => navigate("/activity")}
             className="mt-5 inline-flex items-center gap-2 px-4 py-2 bg-blue-600 dark:bg-violet-600 hover:bg-blue-700 dark:hover:bg-violet-700 text-white rounded-xl text-xs font-bold shadow-sm transition-colors cursor-pointer"
           >
             <Plus size={15} />

@@ -1,6 +1,8 @@
+import { getApiUrl } from "./apiConfig";
+
 export async function getFinancialInsights(transactions: any[]): Promise<string[]> {
   try {
-    const response = await fetch("/api/gemini/insights", {
+    const response = await fetch(getApiUrl("/api/gemini/insights"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ transactions: transactions || [] }),
