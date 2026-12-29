@@ -14,6 +14,7 @@ import {
   Menu,
   Sun,
   Moon,
+  CalendarDays,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
@@ -89,10 +90,13 @@ export default function Layout({ onLogout }: LayoutProps) {
     category: "Food",
   });
 
+  const isSavingsChallengePage = location.pathname === "/savings-challenge";
+
   const navItems = [
     { name: "Home", path: "/", icon: Home },
     { name: "Activity", path: "/activity", icon: List },
     { name: "Planning", path: "/planning", icon: Target },
+    { name: "Savings Challenge", path: "/savings-challenge", icon: CalendarDays },
     { name: "AI Coach", path: "/ai-advisor", icon: Sparkles },
     { name: "Reports", path: "/reports", icon: BarChart3 },
     { name: "About", path: "/about", icon: Info },
@@ -153,7 +157,7 @@ export default function Layout({ onLogout }: LayoutProps) {
   };
 
   return (
-    <div className="flex min-h-screen bg-[#f8fafc] dark:bg-[#0F172A] text-gray-900 dark:text-[#F8FAFC] font-sans overflow-x-hidden">
+    <div className={`flex min-h-screen text-gray-900 dark:text-[#F8FAFC] font-sans overflow-x-hidden ${isSavingsChallengePage ? "bg-[#f3f1ff] dark:bg-[#0F172A]" : "bg-[#f8fafc] dark:bg-[#0F172A]"}`}>
       {/* ============================================================== */}
       {/* 1. Mobile Top Navigation Bar (Shown strictly below md / 768px)  */}
       {/* ============================================================== */}
@@ -350,27 +354,37 @@ export default function Layout({ onLogout }: LayoutProps) {
       {/* 4. Main Content Area (Full width on mobile, 16px side padding)  */}
       {/* ============================================================== */}
       <main className="flex-1 md:ml-72 flex flex-col relative w-full min-w-0 pt-16 md:pt-0">
-        <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 py-6 md:py-12 pb-28 md:pb-16 min-h-screen relative min-w-0">
+        <div
+          className={`w-full mx-auto px-4 sm:px-6 py-6 min-h-screen relative min-w-0 ${
+            isSavingsChallengePage
+              ? "max-w-7xl md:py-10 pb-16 md:pb-16"
+              : "max-w-4xl md:py-12 pb-28 md:pb-16"
+          }`}
+        >
           <Outlet />
         </div>
 
-        {/* Floating Action Button - Mobile (Safe bottom inset) */}
-        <button
-          onClick={() => setIsAddModalOpen(true)}
-          aria-label="Add transaction"
-          className="md:hidden fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom,0px))] right-4 w-14 h-14 bg-gradient-to-tr from-[#7c3aed] via-[#a78bfa] to-[#f472b6] rounded-2xl shadow-2xl flex items-center justify-center text-white z-40 active:scale-95 transition-all"
-        >
-          <Plus size={28} />
-        </button>
+        {/* Floating Action Button - Mobile (hidden on Savings Challenge to avoid sheet overlap) */}
+        {!isSavingsChallengePage && (
+          <button
+            onClick={() => setIsAddModalOpen(true)}
+            aria-label="Add transaction"
+            className="md:hidden fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom,0px))] right-4 w-14 h-14 bg-gradient-to-tr from-[#7c3aed] via-[#a78bfa] to-[#f472b6] rounded-2xl shadow-2xl flex items-center justify-center text-white z-40 active:scale-95 transition-all"
+          >
+            <Plus size={28} />
+          </button>
+        )}
 
-        {/* Global Desktop Add Button */}
-        <button
-          onClick={() => setIsAddModalOpen(true)}
-          aria-label="Add transaction"
-          className="hidden md:flex fixed bottom-10 right-10 w-16 h-16 bg-violet-600 text-white rounded-2xl shadow-xl shadow-violet-100 items-center justify-center hover:bg-violet-700 hover:scale-110 active:scale-95 transition-all z-50 group"
-        >
-          <Plus size={32} className="group-hover:rotate-90 transition-transform duration-300" />
-        </button>
+        {/* Global Desktop Add Button (hidden on Savings Challenge) */}
+        {!isSavingsChallengePage && (
+          <button
+            onClick={() => setIsAddModalOpen(true)}
+            aria-label="Add transaction"
+            className="hidden md:flex fixed bottom-10 right-10 w-16 h-16 bg-violet-600 text-white rounded-2xl shadow-xl shadow-violet-100 items-center justify-center hover:bg-violet-700 hover:scale-110 active:scale-95 transition-all z-50 group"
+          >
+            <Plus size={32} className="group-hover:rotate-90 transition-transform duration-300" />
+          </button>
+        )}
       </main>
 
       {/* ============================================================== */}
