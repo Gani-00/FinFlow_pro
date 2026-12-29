@@ -17,6 +17,7 @@ import SharedDashboard from "./pages/SharedDashboard";
 import About from "./pages/About";
 import AIAdvisor from "./pages/AIAdvisor";
 import Planning from "./pages/Planning";
+import SavingsChallenge from "./pages/SavingsChallenge";
 import NotFound from "./pages/NotFound";
 import Layout from "./components/Layout";
 import ErrorBoundary from "./components/ErrorBoundary";
@@ -61,6 +62,7 @@ export default function App() {
               <Route path="/" element={<Dashboard />} />
               <Route path="/activity" element={<Activity />} />
               <Route path="/planning" element={<Planning />} />
+              <Route path="/savings-challenge" element={<SavingsChallenge />} />
               <Route path="/reports" element={<Reports />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="/recurring" element={<Recurring />} />
